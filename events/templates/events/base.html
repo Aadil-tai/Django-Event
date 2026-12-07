@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}Events{% endblock %}</title>
+  <style>
+    body { font-family: sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+    nav { display: flex; gap: 1rem; align-items: center; margin-bottom: 1rem; }
+    .msg { padding: .5rem 1rem; margin: .5rem 0; border-radius: 4px; background: #eef; }
+    .msg.error { background: #fee; }
+    .card { border: 1px solid #ddd; padding: 1rem; margin: 1rem 0; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="{% url 'event_list' %}">Events</a>
+    {% if user.is_authenticated %}
+      <span>Hi, {{ user.username }}</span>
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <button type="submit">Log out</button>
+      </form>
+    {% else %}
+      <a href="{% url 'login' %}">Log in</a>
+    {% endif %}
+  </nav>
+
+  {% for message in messages %}
+    <div class="msg {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+
+  {% block content %}{% endblock %}
+</body>
+</html>

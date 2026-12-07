@@ -1,0 +1,13 @@
+{% extends "events/base.html" %}
+{% block content %}
+<h1>Upcoming events</h1>
+{% for event in events %}
+  <div class="card">
+    <h3><a href="{% url 'event_detail' event.pk %}">{{ event.title }}</a></h3>
+    <p>{{ event.venue }} · {{ event.start_time|date:"d M Y, H:i" }}</p>
+    <p>By {{ event.organizer.username }} · ₹{{ event.price }} · {{ event.remaining }} seats left</p>
+  </div>
+{% empty %}
+  <p>No upcoming events.</p>
+{% endfor %}
+{% endblock %}

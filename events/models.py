@@ -7,8 +7,10 @@ class Event(models.Model):
     description = models.TextField(blank=True)
     venue = models.CharField(max_length=200)
     start_time = models.DateTimeField()
-    capacity = models.PositiveIntegerField()
+    capacity = models.PositiveIntegerField(editable=False, default=0)
     price = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    rows = models.PositiveSmallIntegerField(default=5)
+    seats_per_row = models.PositiveSmallIntegerField(default=10)
     organizer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -22,6 +24,18 @@ class Event(models.Model):
     def __str__(self):
         return self.title
 
+    def save(self, *args, **kwargs):
+        self.capacity = self.rows * self.seats_per_row
+        super().save(*args, **kwargs)
+
+    def seats_taken(self):
+        result = self.bookings.filter(
+            status=Booking.Status.CONFIRMED
+        ).aggregate(total=models.Sum("seats"))
+        return result["total"] or 0
+
+    def seats_remaining(self):
+        return self.capacity - self.seats_taken()
 
 
 class Booking(models.Model):
@@ -60,3 +74,43 @@ class Booking(models.Model):
 
     def __str__(self):
         return f"{self.user} -> {self.event} ({self.seats})"
+
+
+class Seat(models.Model):
+    event = models.ForeignKey(
+        Event, on_delete=models.CASCADE, related_name="seat_map"
+    )
+    row = models.CharField(max_length=2)  # "A", "B", ...
+    number = models.PositiveSmallIntegerField()  # 1, 2, ...
+
+    class Meta:
+        ordering = ["row", "number"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["event", "row", "number"], name="unique_seat_per_event"
+            )
+        ]
+
+    @property
+    def label(self):
+        return f"{self.row}{self.number}"
+
+    def __str__(self):
+        return f"{self.event} - {self.label}"
+
+
+class BookingSeat(models.Model):
+    booking = models.ForeignKey(
+        Booking, on_delete=models.CASCADE, related_name="booked_seats"
+    )
+    seat = models.ForeignKey(Seat, on_delete=models.CASCADE, related_name="bookings")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["seat"],
+                condition=models.Q(is_active=True),
+                name="one_active_booking_per_seat",
+            )
+        ]
